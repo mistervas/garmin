@@ -86,14 +86,10 @@ class WatchCardsDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        var sortLabel = _view.getApi().getSortMode().equals("auto")
-            ? "Sort: Auto-Fav"
-            : "Sort: Manual";
         var menu = new WatchUi.Menu2({:title => "WatchCards"});
         if (WatchUi has :TextPicker) {
             menu.addItem(new WatchUi.MenuItem("Search Card", "Filter by letters", :search, null));
         }
-        menu.addItem(new WatchUi.MenuItem(sortLabel, "Toggle favorite order", :sort, null));
         menu.addItem(new WatchUi.MenuItem("Choose Loyalty", "Show QR to add cards", :choose, null));
         menu.addItem(new WatchUi.MenuItem("Sync Cards", "Refresh from Railway", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Reset Watch", "New device token", :reset, null));
@@ -137,8 +133,6 @@ class WatchCardsMenuDelegate extends WatchUi.Menu2InputDelegate {
                 new WatchCardsSearchDelegate(_view),
                 WatchUi.SLIDE_UP
             );
-        } else if (id == :sort) {
-            _view.toggleSortMode();
         } else if (id == :choose) {
             _view.openChooseLoyalty();
         } else if (id == :sync) {

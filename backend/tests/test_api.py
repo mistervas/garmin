@@ -444,7 +444,7 @@ def test_auto_favorites_usage_tracking_and_browser_reorder_no_2fa():
     assert web_state["pending_actions"] == []
     assert [c["card_uid"] for c in web_state["cards"]] == [b_uid, g_uid, a_uid]
 
-    # Further usage events increment counts but do NOT override manual order
+    # Further usage events increment counts but do NOT override manual order (manual has priority)
     client.post(
         "/api/watch/cards/usage",
         headers={"X-Device-Token": dev_tok},
@@ -453,10 +453,25 @@ def test_auto_favorites_usage_tracking_and_browser_reorder_no_2fa():
     w_manual = client.get("/api/watch/cards", headers={"X-Device-Token": dev_tok}).json()
     assert [c["card_uid"] for c in w_manual["cards"]] == [b_uid, g_uid, a_uid]
 
-    # Switching back to auto floats Alpha (6 uses) to the top
-    sw = client.post("/api/web/sort-mode", headers={"X-Web-Token": web_tok}, json={"sort_mode": "auto"})
-    assert sw.status_code == 200
-    assert sw.json()["card_uids"] == [a_uid, g_uid, b_uid]
+    # New cards added AFTER manual reorder have manual_rank=None:
+    # they stay below manually ordered cards and auto-sort against each other by usage
+    d_uid = client.post(
+        "/api/web/cards",
+        headers={"X-Web-Token": web_tok},
+        json={"store_id": "custom", "label": "Delta", "code_value": "444444444444", "requested_type": "auto"},
+    ).json()["card"]["card_uid"]
+    e_uid = client.post(
+        "/api/web/cards",
+        headers={"X-Web-Token": web_tok},
+        json={"store_id": "custom", "label": "Epsilon", "code_value": "555555555555", "requested_type": "auto"},
+    ).json()["card"]["card_uid"]
+    client.post(
+        "/api/watch/cards/usage",
+        headers={"X-Device-Token": dev_tok},
+        json={"events": [{"card_uid": e_uid, "delta": 4}, {"card_uid": d_uid, "delta": 1}]},
+    )
+    w_mixed = client.get("/api/watch/cards", headers={"X-Device-Token": dev_tok}).json()
+    assert [c["card_uid"] for c in w_mixed["cards"]] == [b_uid, g_uid, a_uid, e_uid, d_uid]
 
 
 def test_reorder_auth_and_device_isolation():

@@ -134,7 +134,8 @@ class ApiService {
         queue[cardUid] = nextDelta;
         Storage.setValue(KEY_USAGE_QUEUE, queue);
 
-        // 2. Increment local cache use_count and re-sort immediately in auto mode
+        // 2. Increment local cache use_count and re-sort offline using unified rule
+        // (manual_rank always has priority over auto-favorites)
         var cards = getCachedCards();
         var updated = [] as Array<Dictionary>;
         for (var i = 0; i < cards.size(); i++) {
@@ -147,9 +148,7 @@ class ApiService {
             }
             updated.add(card);
         }
-        if (getSortMode().equals("auto")) {
-            updated = sortCardsByUsage(updated);
-        }
+        updated = sortCardsByUsage(updated);
         Storage.setValue(KEY_CARDS, updated);
 
         // 3. Best-effort background upload if watch is connected
@@ -157,24 +156,53 @@ class ApiService {
     }
 
     private function sortCardsByUsage(cards as Array<Dictionary>) as Array<Dictionary> {
-        var n = cards.size();
-        for (var i = 1; i < n; i++) {
-            var key = cards[i];
-            var keyCount = (key["use_count"] instanceof Number) ? (key["use_count"] as Number) : 0;
-            var j = i - 1;
-            while (j >= 0) {
-                var cur = cards[j];
-                var curCount = (cur["use_count"] instanceof Number) ? (cur["use_count"] as Number) : 0;
-                if (curCount < keyCount) {
-                    cards[j + 1] = cur;
-                    j -= 1;
+        var pinned = [] as Array<Dictionary>;
+        var unpinned = [] as Array<Dictionary>;
+        for (var i = 0; i < cards.size(); i++) {
+            var c = cards[i];
+            if (c["manual_rank"] instanceof Number) {
+                pinned.add(c);
+            } else {
+                unpinned.add(c);
+            }
+        }
+        // Keep manually ordered cards sorted by manual_rank ASC
+        for (var p = 1; p < pinned.size(); p++) {
+            var pKey = pinned[p];
+            var pRank = pKey["manual_rank"] as Number;
+            var pj = p - 1;
+            while (pj >= 0) {
+                var pCur = pinned[pj];
+                if ((pCur["manual_rank"] as Number) > pRank) {
+                    pinned[pj + 1] = pCur;
+                    pj -= 1;
                 } else {
                     break;
                 }
             }
-            cards[j + 1] = key;
+            pinned[pj + 1] = pKey;
         }
-        return cards;
+        // Sort unpinned cards by auto-favorites (use_count DESC)
+        for (var u = 1; u < unpinned.size(); u++) {
+            var uKey = unpinned[u];
+            var uCount = (uKey["use_count"] instanceof Number) ? (uKey["use_count"] as Number) : 0;
+            var uj = u - 1;
+            while (uj >= 0) {
+                var uCur = unpinned[uj];
+                var curCount = (uCur["use_count"] instanceof Number) ? (uCur["use_count"] as Number) : 0;
+                if (curCount < uCount) {
+                    unpinned[uj + 1] = uCur;
+                    uj -= 1;
+                } else {
+                    break;
+                }
+            }
+            unpinned[uj + 1] = uKey;
+        }
+        var result = [] as Array<Dictionary>;
+        for (var a = 0; a < pinned.size(); a++) { result.add(pinned[a]); }
+        for (var b = 0; b < unpinned.size(); b++) { result.add(unpinned[b]); }
+        return result;
     }
 
     function flushUsageQueue() as Void {

@@ -141,6 +141,7 @@ def _card_to_watch_dict(card: LoyaltyCard) -> dict:
         "size": card.matrix_size,
         "bits": card.encoded_bits or "",
         "sort_order": card.sort_order or 0,
+        "manual_rank": card.manual_rank,
         "use_count": card.use_count or 0,
         "last_used_at": card.last_used_at.isoformat() if card.last_used_at else None,
     }
@@ -157,6 +158,7 @@ def _card_to_web_dict(card: LoyaltyCard) -> dict:
         "symbology": card.symbology,
         "color_hex": card.color_hex,
         "sort_order": card.sort_order or 0,
+        "manual_rank": card.manual_rank,
         "use_count": card.use_count or 0,
         "last_used_at": card.last_used_at.isoformat() if card.last_used_at else None,
         "created_at": card.created_at.isoformat() if card.created_at else None,
@@ -550,7 +552,7 @@ def pair_claim(payload: PairClaimRequest, db: Session = Depends(get_db)):
     }
 
 
-def _apply_reorder(db: Session, device: Device, card_uids: list[str], sort_mode: Optional[str]) -> list[str]:
+def _apply_reorder(db: Session, device: Device, card_uids: list[str], sort_mode: Optional[str] = "manual") -> list[str]:
     by_uid = {c.card_uid: c for c in device.cards}
     ordered: list[LoyaltyCard] = []
     seen: set[str] = set()
@@ -565,8 +567,8 @@ def _apply_reorder(db: Session, device: Device, card_uids: list[str], sort_mode:
 
     for idx, card in enumerate(ordered):
         card.sort_order = idx
-    if sort_mode in ("auto", "manual"):
-        device.sort_mode = sort_mode
+        card.manual_rank = idx
+    device.sort_mode = "manual"
     device.sync_version += 1
     db.commit()
     return [c.card_uid for c in ordered]

@@ -90,13 +90,20 @@ def _dt_timestamp(dt: datetime | None) -> float:
     return dt.timestamp()
 
 
-def sort_cards_for_device(cards: list["LoyaltyCard"], sort_mode: str) -> list["LoyaltyCard"]:
-    if (sort_mode or "auto").lower() == "manual":
-        return sorted(cards, key=lambda c: (c.sort_order or 0, c.id or 0))
-    # Auto-favorites: highest use_count first, then most recently used, then manual sort_order tie-breaker
+def sort_cards_for_device(cards: list["LoyaltyCard"], sort_mode: str = "auto") -> list["LoyaltyCard"]:
+    # Unified sorting rule (no manual/auto toggle):
+    # 1) Manual ordering (manual_rank set by drag-and-drop) ALWAYS has priority.
+    # 2) Cards without manual_rank sort by auto-favorites (use_count DESC, last_used_at DESC, sort_order ASC).
     return sorted(
         cards,
-        key=lambda c: (-(c.use_count or 0), -_dt_timestamp(c.last_used_at), c.sort_order or 0, c.id or 0),
+        key=lambda c: (
+            0 if c.manual_rank is not None else 1,
+            c.manual_rank if c.manual_rank is not None else 0,
+            -(c.use_count or 0),
+            -_dt_timestamp(c.last_used_at),
+            c.sort_order or 0,
+            c.id or 0,
+        ),
     )
 
 

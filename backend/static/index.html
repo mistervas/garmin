@@ -218,11 +218,6 @@
       padding: 8px 10px;
       font-size: 13px;
     }
-    .pill.active-mode {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.16);
-      color: #bae6fd;
-    }
     .pill.listening {
       border-color: var(--danger);
       background: rgba(239, 68, 68, 0.2);
@@ -503,14 +498,11 @@
 
       <!-- MASKED CARDS LIST -->
       <section class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
           <h2 style="margin:0;">Ваши карты</h2>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <button id="sortModeBtn" type="button" class="pill" title="Переключить авто-фавориты / ручной порядок">★ Авто-фавориты</button>
-            <span id="syncVer" class="subtitle"></span>
-          </div>
+          <span id="syncVer" class="subtitle" style="flex-shrink:0;"></span>
         </div>
-        <p style="font-size:12px; margin-bottom:10px;">Зажмите карточку (или <code>⋮⋮</code>) и перетащите вверх/вниз — порядок сохраняется сразу без подтверждения.</p>
+        <p style="font-size:12px; margin-bottom:10px;">Зажмите карточку (или <code>⋮⋮</code>) и перетащите вверх/вниз. Ручной порядок имеет приоритет над авто-фаворитами.</p>
         <div id="cardsList"></div>
       </section>
 
@@ -626,31 +618,16 @@
       }
     }
 
-    function updateSortModeButton() {
-      const btn = $("sortModeBtn");
-      if (!btn) return;
-      const mode = state?.device?.sort_mode || "auto";
-      if (mode === "auto") {
-        btn.textContent = "★ Авто-фавориты";
-        btn.className = "pill active-mode";
-      } else {
-        btn.textContent = "⇅ Ручной порядок";
-        btn.className = "pill";
-      }
-    }
-
     async function persistWebOrder(orderedUids) {
       try {
         const res = await api("/api/web/cards/reorder", {
           method: "POST",
-          body: JSON.stringify({ card_uids: orderedUids, sort_mode: "manual" }),
+          body: JSON.stringify({ card_uids: orderedUids }),
         });
         if (state?.device) {
-          state.device.sort_mode = res.sort_mode;
           state.device.sync_version = res.version;
           $("syncVer").textContent = `sync v${res.version}`;
         }
-        updateSortModeButton();
         showAlert("Порядок карт сохранён и отправлен на часы.", "ok");
         if (!$("venuSimSection").classList.contains("hidden")) await syncSimWatch();
       } catch (err) {
@@ -743,7 +720,6 @@
       const list = $("cardsList");
       list.innerHTML = "";
       const cards = state.cards || [];
-      updateSortModeButton();
       if (!cards.length) {
         list.innerHTML = `<p style="margin:0;">Пока пусто. Отсканируйте или добавьте первую карту выше.</p>`;
         return;
@@ -1050,21 +1026,6 @@
     let simScanCard = null;
     let simPollTimer = null;
     let simRecognition = null;
-
-    $("sortModeBtn").onclick = async () => {
-      if (!state?.device) return;
-      const nextMode = (state.device.sort_mode || "auto") === "auto" ? "manual" : "auto";
-      try {
-        await api("/api/web/sort-mode", {
-          method: "POST",
-          body: JSON.stringify({ sort_mode: nextMode }),
-        });
-        await loadState(true);
-        if (!$("venuSimSection").classList.contains("hidden")) await syncSimWatch();
-      } catch (err) {
-        showAlert(err.message);
-      }
-    };
 
     const _CYR_MAP = {
       "а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"e","ж":"zh","з":"z","и":"i","й":"y",

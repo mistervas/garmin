@@ -100,6 +100,7 @@ class LoyaltyCard(Base):
     symbology: Mapped[str] = mapped_column(String(16))  # "qr" | "ean13" | "code128" | "code39"
     color_hex: Mapped[str] = mapped_column(String(12), default="#0050AA")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    manual_rank: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     use_count: Mapped[int] = mapped_column(Integer, default=0)
     last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -190,6 +191,17 @@ def run_migrations() -> None:
                 conn.execute(text("UPDATE loyalty_cards SET use_count = 0 WHERE use_count IS NULL"))
             if "last_used_at" not in card_cols:
                 conn.execute(text("ALTER TABLE loyalty_cards ADD COLUMN last_used_at TIMESTAMP"))
+            if "manual_rank" not in card_cols:
+                conn.execute(text("ALTER TABLE loyalty_cards ADD COLUMN manual_rank INTEGER"))
+                # Preserve existing manual order for devices previously switched to sort_mode='manual'
+                if "devices" in tables:
+                    dev_cols = {c["name"] for c in inspector.get_columns("devices")}
+                    if "sort_mode" in dev_cols:
+                        conn.execute(text(
+                            "UPDATE loyalty_cards "
+                            "SET manual_rank = sort_order "
+                            "WHERE device_id IN (SELECT id FROM devices WHERE sort_mode = 'manual')"
+                        ))
 
             # Backfill card_uid + masked_value and scrub plaintext code_value
             existing_cids = {
@@ -246,6 +258,7 @@ def run_migrations() -> None:
                             symbology VARCHAR(16) NOT NULL,
                             color_hex VARCHAR(12) NOT NULL DEFAULT '#0050AA',
                             sort_order INTEGER NOT NULL DEFAULT 0,
+                            manual_rank INTEGER,
                             use_count INTEGER NOT NULL DEFAULT 0,
                             last_used_at TIMESTAMP,
                             matrix_size INTEGER NOT NULL DEFAULT 0,
@@ -258,12 +271,12 @@ def run_migrations() -> None:
                         INSERT INTO loyalty_cards_new (
                             id, card_uid, device_id, store_id, label, masked_value, code_value,
                             requested_type, resolved_format, symbology, color_hex, sort_order,
-                            use_count, last_used_at, matrix_size, encoded_bits, delivered_at, created_at
+                            manual_rank, use_count, last_used_at, matrix_size, encoded_bits, delivered_at, created_at
                         )
                         SELECT
                             id, card_uid, device_id, store_id, label, masked_value, NULL,
                             requested_type, resolved_format, symbology, color_hex, sort_order,
-                            COALESCE(use_count, 0), last_used_at, matrix_size, encoded_bits, delivered_at, created_at
+                            manual_rank, COALESCE(use_count, 0), last_used_at, matrix_size, encoded_bits, delivered_at, created_at
                         FROM loyalty_cards
                     """))
                     conn.execute(text("DROP TABLE loyalty_cards"))

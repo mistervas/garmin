@@ -128,21 +128,6 @@ class WatchCardsView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function toggleSortMode() as Void {
-        var nextMode = _api.getSortMode().equals("auto") ? "manual" : "auto";
-        _api.setSortMode(nextMode, method(:onSortModeChanged));
-        _cards = _api.getCachedCards();
-        WatchUi.requestUpdate();
-    }
-
-    function onSortModeChanged(ok as Boolean, msg as String) as Void {
-        if (ok) {
-            refreshFromServer();
-        } else {
-            WatchUi.requestUpdate();
-        }
-    }
-
     function openChooseLoyalty() as Void {
         if (_busy) {
             return;
