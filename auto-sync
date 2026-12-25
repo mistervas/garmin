@@ -1,0 +1,14 @@
+name: Sync fork
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api -X POST repos/${{ github.repository }}/merge-upstream -f branch=main
+        env:
+          GH_TOKEN: ${{ github.token }}
