@@ -1096,11 +1096,22 @@
     async function recordSimCardOpen(card) {
       if (!simDeviceToken || !card?.card_uid) return;
       try {
-        await fetch(`/api/watch/cards/usage?token=${encodeURIComponent(simDeviceToken)}`, {
+        const res = await fetch(`/api/watch/cards/usage?token=${encodeURIComponent(simDeviceToken)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ events: [{ card_uid: card.card_uid, delta: 1 }] }),
         });
+        if (res.ok) {
+          const data = await res.json();
+          const target = simCards.find(c => c.card_uid === card.card_uid);
+          if (target) {
+            target.use_count = (target.use_count || 0) + 1;
+          }
+          if (Array.isArray(data.card_uids)) {
+            const byUid = Object.fromEntries(simCards.map(c => [c.card_uid, c]));
+            simCards = data.card_uids.map(uid => byUid[uid]).filter(Boolean);
+          }
+        }
         await loadState(true);
       } catch (_) {}
     }
@@ -1309,8 +1320,12 @@
     }
 
     function simBack() {
-      if (simScreenMode === "SCAN") simScreenMode = "LIST";
-      else if (simScreenMode === "QR_PAIR") { clearInterval(simPollTimer); simScreenMode = "LIST"; }
+      if (simScreenMode === "SCAN") {
+        simScreenMode = "LIST";
+        syncSimWatch();
+        return;
+      }
+      if (simScreenMode === "QR_PAIR") { clearInterval(simPollTimer); simScreenMode = "LIST"; }
       else if (simScreenMode === "LIST" || simScreenMode === "CONFIRM") simScreenMode = "GLANCE";
       renderVenuSim();
     }
